@@ -33,16 +33,18 @@ const API='https://bbs-api-os.hoyolab.com/game_record/genshin/api/character/';
 const L=await (await fetch(API+'list',{method:'POST',credentials:'include',headers:H,body:JSON.stringify({role_id:RID,server:SRV,sort_type:1})})).json();
 if(L.retcode!==0) throw new Error('HoYoLAB said: '+L.retcode+' '+L.message);
 const want=NAMES.map(x=>x.toLowerCase());
-const ids=L.data.list.filter(c=>want.length?want.some(w=>c.name.toLowerCase().includes(w)):c.level>=MIN_LEVEL).map(c=>c.id);
-if(!ids.length) throw new Error('No matching characters. Check the names or lower MIN_LEVEL.'); let all=[], pmap={};
+const picked=new Set(L.data.list.filter(c=>want.length?want.some(w=>c.name.toLowerCase().includes(w)):c.level>=MIN_LEVEL).map(c=>c.id));
+const ids=L.data.list.map(c=>c.id);
+if(!picked.size) throw new Error('No matching characters. Check the names or lower MIN_LEVEL.'); let all=[], pmap={};
 for (let i=0;i<ids.length;i+=10){const d=await (await fetch(API+'detail',{method:'POST',credentials:'include',headers:H,body:JSON.stringify({role_id:RID,server:SRV,character_ids:ids.slice(i,i+10)})})).json(); all=all.concat(d.data.list); Object.assign(pmap,d.data.property_map);}
 const P=t=>(pmap[t]&&(pmap[t].filter_name||pmap[t].name))||t;
 const ab={'CRIT Rate':'CR','CRIT DMG':'CD','Energy Recharge':'ER','Elemental Mastery':'EM','Healing Bonus':'Heal'};
 const n=t=>(ab[P(t)]||P(t)).replace(' Percentage','%');
-const out=all.map(c=>{const b=c.base,w=c.weapon,sets={};c.relics.forEach(r=>sets[r.set.name]=(sets[r.set.name]||0)+1);
+const out=all.filter(c=>picked.has(c.base.id)).map(c=>{const b=c.base,w=c.weapon,sets={};c.relics.forEach(r=>sets[r.set.name]=(sets[r.set.name]||0)+1);
 const st=[...(c.base_properties||[]),...(c.selected_properties||[]),...(c.extra_properties||[]),...(c.element_properties||[])].filter(p=>!/^0\.0%$/.test(p.final)).map(p=>n(p.property_type)+'='+p.final).filter((v,i,a)=>a.indexOf(v)===i).join(',');
-const rel=c.relics.map(r=>'P'+r.pos+':'+n(r.main_property.property_type)+'('+r.main_property.value+')['+(r.sub_property_list||[]).map(s=>n(s.property_type)+' '+s.value+'x'+s.times).join(', ')+']').join(' ');
+const rel=c.relics.map(r=>'P'+r.pos+' '+r.set.name+' +'+r.level+' '+r.rarity+'*: '+n(r.main_property.property_type)+'('+r.main_property.value+')['+(r.sub_property_list||[]).map(s=>n(s.property_type)+' '+s.value+'x'+s.times).join(', ')+']').join(' ');
 return `## ${b.name} C${b.actived_constellation_num} L${b.level} | ${w.name} R${w.affix_level} L${w.level} | Sets: ${Object.entries(sets).map(([k,v])=>k+' x'+v).join(', ')}\nStats: ${st}\nRelics: ${rel}`;});
+out.push('OTHER WEAPONS: '+all.filter(c=>!picked.has(c.base.id)).map(c=>`${c.base.name} L${c.base.level}: ${c.weapon.name} R${c.weapon.affix_level} L${c.weapon.level}`).join('; '));
 while(document.body.firstChild) document.body.removeChild(document.body.firstChild);
 const pre=document.createElement('pre'); pre.textContent=out.join('\n'); document.body.appendChild(pre); out.length;
 ```
@@ -54,6 +56,8 @@ Reading the data:
 - P1 flower, P2 feather, P3 sands, P4 goblet, P5 circlet.
 - `xN` after a substat = extra upgrades. Total rolls = N + 1.
 - Crit numbers are OUTSIDE combat.
+- Each piece shows its set, level and stars, so you can name the exact piece that breaks a set.
+- OTHER WEAPONS lists what everyone else is holding. Use it to suggest free swaps from characters that look unused (low level), and tell the user to skip the swap if they use that character.
 
 ## Step 2: Read the recommended builds (guide website)
 
