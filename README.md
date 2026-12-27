@@ -18,7 +18,7 @@ A skill for Claude that looks at your real Genshin Impact builds on HoYoLAB, com
 
 ## How to install
 
-1. Download `genshin-build-checker.zip` from this page. Don't unzip it.
+1. [Download genshin-build-checker.zip](https://github.com/teapotcomet/genshin-build-checker/releases/latest/download/genshin-build-checker.zip). Don't unzip it.
 2. In Claude, go to **Plugins > Add > Upload plugin**.
 3. Pick the zip.
 
