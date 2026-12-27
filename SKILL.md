@@ -24,15 +24,17 @@ Genshin Impact only.
 
 1. Load the Claude in Chrome tools in one ToolSearch call (tabs_context_mcp, tabs_create_mcp, navigate, computer, javascript_tool, get_page_text, tabs_close_mcp). If the extension is not connected, tell the user to install/sign in at claude.ai/chrome and restart Chrome.
 2. Open a new tab at https://act.hoyolab.com/app/community-game-records-sea/index.html#/ys and wait a few seconds. The user must already be logged in. Never ask for their password.
-3. Put the user's UID and server in the first line of this script, then run this in the tab with javascript_tool. It only reads data and uses the user's existing login:
+3. Put the user's UID and server in the first line of this script. If they picked characters, list them in NAMES, like `['Kinich','Raiden Shogun']`. If NAMES is empty, it pulls everyone at MIN_LEVEL and up. Then run this in the tab with javascript_tool. It only reads data and uses the user's existing login:
 
 ```js
-const RID='PUT_UID_HERE', SRV='PUT_SERVER_HERE';
+const RID='PUT_UID_HERE', SRV='PUT_SERVER_HERE', NAMES=[], MIN_LEVEL=80;
 const H={'Content-Type':'application/json','x-rpc-app_version':'1.5.0','x-rpc-client_type':'5','x-rpc-language':'en-us'};
 const API='https://bbs-api-os.hoyolab.com/game_record/genshin/api/character/';
 const L=await (await fetch(API+'list',{method:'POST',credentials:'include',headers:H,body:JSON.stringify({role_id:RID,server:SRV,sort_type:1})})).json();
 if(L.retcode!==0) throw new Error('HoYoLAB said: '+L.retcode+' '+L.message);
-const ids=L.data.list.map(c=>c.id); let all=[], pmap={};
+const want=NAMES.map(x=>x.toLowerCase());
+const ids=L.data.list.filter(c=>want.length?want.some(w=>c.name.toLowerCase().includes(w)):c.level>=MIN_LEVEL).map(c=>c.id);
+if(!ids.length) throw new Error('No matching characters. Check the names or lower MIN_LEVEL.'); let all=[], pmap={};
 for (let i=0;i<ids.length;i+=10){const d=await (await fetch(API+'detail',{method:'POST',credentials:'include',headers:H,body:JSON.stringify({role_id:RID,server:SRV,character_ids:ids.slice(i,i+10)})})).json(); all=all.concat(d.data.list); Object.assign(pmap,d.data.property_map);}
 const P=t=>(pmap[t]&&(pmap[t].filter_name||pmap[t].name))||t;
 const ab={'CRIT Rate':'CR','CRIT DMG':'CD','Energy Recharge':'ER','Elemental Mastery':'EM','Healing Bonus':'Heal'};
@@ -62,7 +64,15 @@ Read the public pages in a Chrome tab, one character at a time, only for the cha
 1. Open the guide's home page and find each character's link there. Links don't always match the in-game name (Raiden Shogun is `/en/shogun-raiden`, Kokomi is `/en/sangonomiya-kokomi`), so don't guess them.
 2. Open the character's page and read it with get_page_text. It has Weapons, Artifact Sets, Artifact Stats (main stats and substats), Talents and Notes.
 3. Some characters have more than one build (Raiden has DPS & Energy Support, and Hyperbloom). Use the buttons under the character's name to switch. Pick the build that fits how the user built them.
-4. Open the notes marked with the info icon when they affect the user's weapon or set. They hold team requirements and hidden mechanics.
+4. The page text leaves out the collapsed notes at the bottom (Weapons notes, Artifact sets notes, and so on). They hold team requirements and hidden mechanics, so always read them. After picking the build, run this, then use get_page_text again and look under EXTRA NOTES:
+
+```js
+document.getElementById('extra-notes')?.remove();
+const notes=[...document.querySelectorAll('main details')].filter(d=>d.checkVisibility()).map(d=>d.textContent.replace(/\s+/g,' ').trim());
+const box=document.createElement('pre'); box.id='extra-notes'; box.textContent='EXTRA NOTES\n'+(notes.join('\n')||'none');
+document.querySelector('main').appendChild(box); notes.length;
+```
+
 5. A character marked WIP has no guide yet. Say so in the report instead of making up a build.
 
 Put what you learn in your own words. Don't copy the guide's notes or full rankings into the report. Link to the character's page instead.
@@ -71,7 +81,7 @@ Put what you learn in your own words. Don't copy the guide's notes or full ranki
 
 Check, for each character the user picked: weapon level, set count (4 pieces actually equipped), main stats vs guide, crit ratio, the key stat for supports (ER, EM, HP, ATK target), and dead substats (HP/DEF on ATK scalers, crit on EM supports).
 
-Hidden in-combat stats the stat page does NOT show. Always adjust before judging crit:
+Hidden in-combat stats the stat page does NOT show. Always adjust before judging crit. This list can go out of date after game patches, so if the guide's page says something different, trust the guide:
 - Obsidian Codex 4pc: +40% CRIT Rate (Mualani, Mavuika, Kinich). Don't call their crit low without counting this.
 - Night of the Sky's Unveiling 4pc: +15% or +30% CRIT Rate with Lunar reactions.
 - Blizzard Strayer 4pc: extra CRIT Rate on Cryo/Frozen enemies (Ayaka).
@@ -89,12 +99,12 @@ Count rolls from the data, never from memory. Double-check any number you quote.
 
 Make it a Docs artifact if you can, or a normal document if not.
 
-Sections, in order:
+Only cover the characters the user picked, and skip any section that would be empty. For 5 characters or fewer, keep it to one short page. Sections, in order:
 1. Summary: one-line verdict + top 10 fixes ranked by impact
 2. Free fixes: tables of unleveled weapons, +0 artifacts, broken sets (only 3 of 4 pieces)
 3. Main DPS table: Character | Weapon | Set | Sands/Goblet/Circlet | Crit | Verdict, plus team-requirement notes
 4. Sub-DPS and supports table: same, with Key stat instead of crit
-5. Level 70 and below: one table by level
+5. Level 70 and below: one table by level (only if the user asked for those characters)
 6. Farming priority: domains ranked by how many characters they help
 7. Sources and limits: credit the Genshin Impact Helper Team and link their site
 

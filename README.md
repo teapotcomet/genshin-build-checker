@@ -28,7 +28,7 @@ Start a new chat and say:
 
 > Check my Genshin builds
 
-Claude will ask for your UID and server, then get to work.
+Claude will ask for your UID, server, and which characters to check. Start with 3 to 5 characters, since checking everyone takes a while and uses more of your Claude limit.
 
 ## Privacy
 
